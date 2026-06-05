@@ -189,4 +189,4 @@ expressiveness = (min(pdq, 1) + min(intensityCV, 1) + pitch) / 3
 
 ## Credits
 
-Built by Inworld Voice Lab.
+Built by Inworld Voice Lab. Released under the [MIT License](LICENSE).
