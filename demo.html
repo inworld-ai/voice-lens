@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Lens — browser demo</title>
+<style>
+  :root { --fg:#1c1b18; --muted:#8a857c; --accent:#b3541e; --line:#e6e1d8; }
+  body { font:16px/1.5 -apple-system, "Segoe UI", sans-serif; color:var(--fg);
+         background:#faf8f4; max-width:620px; margin:3rem auto; padding:0 1.25rem; }
+  h1 { font-size:1.4rem; margin:0 0 .25rem; }
+  p.sub { color:var(--muted); margin:0 0 1.5rem; }
+  .pick { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; margin-bottom:1.5rem; }
+  button, label.file {
+    font:inherit; padding:.45rem .9rem; border:1px solid var(--line); border-radius:6px;
+    background:#fff; cursor:pointer;
+  }
+  button:hover, label.file:hover { border-color:var(--accent); }
+  input[type=file] { display:none; }
+  #status { color:var(--muted); }
+  #out { display:none; }
+  .scores { display:flex; gap:2.5rem; margin:1.25rem 0; }
+  .score b { display:block; font-size:2rem; font-variant-numeric:tabular-nums; }
+  .score span { color:var(--muted); font-size:.85rem; text-transform:uppercase; letter-spacing:.05em; }
+  .bar { height:4px; background:var(--line); border-radius:2px; margin-top:.35rem; width:140px; }
+  .bar i { display:block; height:100%; background:var(--accent); border-radius:2px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  td { padding:.3rem 0; border-top:1px solid var(--line); }
+  td:last-child { text-align:right; }
+  td:first-child { color:var(--muted); }
+</style>
+</head>
+<body>
+  <h1>Voice Lens</h1>
+  <p class="sub">Arousal &amp; expressiveness from pitch, loudness and rhythm — all on-device.</p>
+
+  <div class="pick">
+    <label class="file">Choose audio file… <input type="file" id="file" accept="audio/*"></label>
+    <button id="demoBtn">Analyze bundled demo.mp3</button>
+    <span id="status"></span>
+  </div>
+
+  <div id="out">
+    <div class="scores">
+      <div class="score"><span>arousal</span><b id="arousal"></b><div class="bar"><i id="arousalBar"></i></div></div>
+      <div class="score"><span>expressiveness</span><b id="expr"></b><div class="bar"><i id="exprBar"></i></div></div>
+    </div>
+    <table id="details"></table>
+  </div>
+
+<script src="audio-metrics.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  async function run(fileOrBlob, name) {
+    $("status").textContent = "analyzing " + name + "…";
+    $("out").style.display = "none";
+    try {
+      const r = await AudioMetrics.analyzeFile(fileOrBlob);   // decode → 16 kHz → analyze
+      show(r, name);
+      $("status").textContent = "";
+    } catch (err) {
+      $("status").textContent = "failed: " + err.message;
+    }
+  }
+
+  function show(r, name) {
+    $("arousal").textContent = r.arousal.toFixed(3);
+    $("expr").textContent = r.expressiveness.toFixed(3);
+    $("arousalBar").style.width = (r.arousal * 100) + "%";
+    $("exprBar").style.width = (r.expressiveness * 100) + "%";
+    const rows = [
+      ["file", name],
+      ["duration", r.dur.toFixed(2) + " s @ " + r.sr + " Hz"],
+      ["f0 mean ± std", r.f0mean.toFixed(1) + " ± " + r.f0std.toFixed(1) + " Hz"],
+      ["f0 range", r.f0min.toFixed(1) + " – " + r.f0max.toFixed(1) + " Hz"],
+      ["pitch dynamic quotient (pdq)", r.pdq.toFixed(3)],
+      ["pitch CV (f0cv)", r.f0cv.toFixed(3)],
+      ["loudness (rmsMean)", r.rmsMean.toFixed(4)],
+      ["loudness CV (intensityCV)", r.intensityCV.toFixed(3)],
+      ["speaking rate", r.rate.toFixed(2) + " onsets/s"],
+      ["voiced frames", r.nVoiced + " / " + r.nFrames],
+    ];
+    $("details").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+    $("out").style.display = "block";
+  }
+
+  $("file").addEventListener("change", (e) => {
+    if (e.target.files[0]) run(e.target.files[0], e.target.files[0].name);
+  });
+
+  $("demoBtn").addEventListener("click", async () => {
+    try {
+      const res = await fetch("demo.mp3");
+      if (!res.ok) throw new Error(res.statusText);
+      run(await res.blob(), "demo.mp3");
+    } catch {
+      $("status").textContent = "couldn't fetch demo.mp3 — serve this folder over http (e.g. `npx serve`)";
+    }
+  });
+</script>
+</body>
+</html>
